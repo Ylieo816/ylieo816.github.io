@@ -67,36 +67,6 @@
         "Searchable logs & maintenance tools"
       ],
       "dates": "Jun 2021 – Apr 2022"
-    },
-    {
-      "name": "約美 YueMe",
-      "title": "Beauty booking & member management",
-      "url": "https://beautiful.ooink.ai/",
-      "role": "Product Building",
-      "desc": "A product for beauty-service appointments and member management.",
-      "decision": null,
-      "outcome": null,
-      "tech": "Booking · Member management",
-      "image": "beautiful.png",
-      "labels": [],
-      "dates": null
-    },
-    {
-      "name": "XChange Xtalent",
-      "title": "Mentorship & talent platform",
-      "url": "https://xtalent.xchange.com.tw/",
-      "role": "Team Lead & Backend Engineer",
-      "desc": "Directly led a distributed team to deliver cloud-based mentorship services.",
-      "decision": "Coordinated backend development, Scrum execution, and cross-functional delivery.",
-      "outcome": "Delivered two customized SaaS platforms within budget and schedule.",
-      "tech": "AWS · Backend architecture · Scrum",
-      "image": "xtalent.webp",
-      "labels": [
-        "Mentors / mentees / talent",
-        "Mentorship workflows & APIs",
-        "Cloud-based SaaS services"
-      ],
-      "dates": "Jul 2022 – Present"
     }
   ],
   "papers": [
@@ -182,6 +152,66 @@
       "summary_source": "Full abstract provided by Leo in chat",
       "abstract": "Alzheimer's disease has become one of the biggest challenges in the healthcare system worldwide. Researches have shown that Alzheimer's disease is the sixth leading cause of death in the United States and even the fifth leading cause among people aged 65 and older. Moreover, the number of patients is escalating rapidly in recent years, which also increases the burden on the healthcare system. Therefore, a screening system that can help the doctor to diagnose Alzheimer's disease is demanded. In this paper, we proposed a screening system based on the transcripts of speeches spoken by subjects undertaking a neuropsychology test. While most of the related studies have utilized extracted syntactic and semantic features and relied on a feature selection process, the proposed system used word vectors as the representation of a spoken speech, and Recurrent Neural Network together with attention mechanism as the classifier. Using ten times 10-fold cross validation on an open dataset with 242 speeches samples spoken by healthy controls and 257 samples spoken by subjects with Alzheimer's disease, a mean accuracy of 0.835 is achieved in our work, which is outperforming the current state-of-the-art while requiring less effort.",
       "abstract_type": "verbatim_user_supplied"
+    }
+  ],
+  "independent_projects": [
+    {
+      "name": "約美 YueMe",
+      "title": "Beauty booking & member management ↗",
+      "role": "Product Building",
+      "dates": "Jul 2026 - Present",
+      "desc": "A product for beauty-service appointments and member management.",
+      "tech": "Full Stack · Go · DB design · Marketing",
+      "image": "assets/beautiful.png",
+      "url": "https://beautiful.ooink.ai/",
+      "contributions": [
+        "Leading a small R&D team of three, including market research and promotion, and quickly building and deploying the system from scratch."
+      ]
+    },
+    {
+      "name": "XChange Xtalent",
+      "title": "Mentorship & talent platform ↗",
+      "role": "Team Lead & Backend Engineer",
+      "dates": "Jul 2022 – Present",
+      "desc": "Directly built/led a cross-countries team based on TW, Canada, the US to deliver cloud-based mentorship services.",
+      "tech": "AWS · Backend architecture · Scrum · Project Management",
+      "image": "assets/xtalent.webp",
+      "url": "https://xtalent.xchange.com.tw/",
+      "contributions": [
+        "Technical decision Coordinated backend development, Scrum execution, and cross-functional delivery.",
+        "Outcome Delivered two customized SaaS platforms within budget and schedule.",
+        "Leadership Directly led a 10-member distributed team across Taiwan, Canada, and the US, coordinating Scrum execution and delivery."
+      ]
+    },
+    {
+      "name": "TaiDing Biotechnology Inc.",
+      "title": "Livestock AI & genetic management platform",
+      "role": "Founding Engineer · Full-Stack & Machine Learning",
+      "dates": "Jul 2021 – Present",
+      "desc": "Built and deployed livestock AI and a cloud-based genetic management platform for two leading pig breeding farms.",
+      "tech": "PyTorch · YOLO · VideoMAE · React · FastAPI · PostgreSQL · AWS · Airflow · Kinesis",
+      "image": "assets/taiding-diagram.svg",
+      "url": null,
+      "contributions": [
+        "Applied AI Developed a YOLO- and VideoMAE-based real-time farrowing detection pipeline, achieving 75%+ accuracy.",
+        "Full-stack development Built genetic data management, inbreeding coefficient analysis, and breeding optimization services from scratch with React, FastAPI, PostgreSQL, and AWS.",
+        "Data pipeline Used Airflow and Kinesis to support the detection pipeline."
+      ]
+    },
+    {
+      "name": "Bank of Marshall Islands — BOMI",
+      "title": "Mobile banking Android application",
+      "role": "Project Management & Backend / Android Collaboration",
+      "dates": "Feb 2023 – Mar 2025",
+      "desc": "Helped deliver a launched mobile banking app through market research, project management, and coordinated backend and Android development.",
+      "tech": "Kotlin · Android · Jetpack Compose · Coroutines · Retrofit",
+      "image": "assets/bomi-diagram.svg",
+      "url": null,
+      "contributions": [
+        "Product & delivery Conducted early-stage market and requirements research, managed project execution, and coordinated backend and App development.",
+        "Mobile engineering Contributed to banking workflows spanning account inquiries, transfers, payments, and loan services.",
+        "Application architecture Worked with a layered Kotlin architecture using ViewModels, use cases, repositories, and reusable XML / Jetpack Compose interfaces."
+      ]
     }
   ]
 }
