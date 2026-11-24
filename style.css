@@ -236,3 +236,9 @@ footer .credit { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Internships: one step quieter than main experience */
+.entries.compact > li { padding-bottom: 18px; }
+.entries.compact h3 { font-size: 15px; }
+.entries.compact .sub { font-size: 14px; margin-bottom: 3px; }
+.entries.compact p:not(.sub) { font-size: 14.5px; }
