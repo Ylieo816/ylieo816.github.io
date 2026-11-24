@@ -1,17 +1,14 @@
-# Leo Yao — Personal Portfolio
+# Leo Yao — Personal Website
 
 Live site: https://ylieo816.github.io/
 
-A static personal website covering expertise, engineering experience, projects, research, patents, and contact information. GitHub Pages publishes the root directory of `main`.
+A single-page, static personal website (bio, news, experience, projects, publications, education). GitHub Pages publishes the root directory of `main`. No build step.
 
 ## Editing
 
-- `index.html`: displayed text, sections, and links.
-- `style.css`: responsive layout and appearance.
-- `script.js`: research abstract expansion.
-- `assets/`: images and diagrams used by the site.
-- `content.json`: structured reference content; the HTML is maintained directly and is not generated from this file.
+- `index.html`: all content. Add a news item at the top of the `#news` list; keep it to the latest 5–6.
+- `style.css`: layout and theme (light/dark follow the system setting).
+- `assets/leo-headshot.jpg`: portrait shown on the page; `assets/og-image.jpg`: link-preview image.
+- `content.json`: older structured reference content; not used by the page.
 
-Open `index.html` in a browser to preview locally. No build step is required.
-
-Original research figures link to the associated publications. Conceptual diagrams and earlier-version figures are labeled in the page.
+Open `index.html` in a browser to preview locally.
