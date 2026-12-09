@@ -231,8 +231,12 @@ footer .credit { font-size: 12.5px; }
   .topbar nav { gap: 10px; font-size: 12.5px; }
 }
 
-@media (max-width: 335px) {
+@media (max-width: 640px) {
   .topbar nav a[href="#education"] { display: none; }
+}
+
+@media (max-width: 340px) {
+  .topbar nav a[href="#projects"] { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -242,3 +246,36 @@ footer .credit { font-size: 12.5px; }
 .entries.compact h3 { font-size: 15px; }
 .entries.compact .sub { font-size: 14px; margin-bottom: 3px; }
 .entries.compact p:not(.sub) { font-size: 14.5px; }
+
+/* Link to case studies under an experience entry */
+.entries .more { font-size: 14.5px; font-weight: 500; margin: 10px 0 0; }
+
+/* Case studies page */
+.cs-intro { padding: 32px 0 24px; }
+.cs-intro p { font-size: 16.5px; max-width: 680px; }
+.cs { padding: 40px 0 24px; border-top: 1px solid var(--line); }
+.cs-kicker {
+  font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 8px;
+}
+.cs h2 { font-size: 30px; line-height: 1.2; margin-bottom: 20px; }
+.cs h3 { font: 600 19px/1.3 var(--serif); color: var(--ink); margin: 28px 0 10px; }
+.cs p, .cs li { font-size: 16px; }
+.cs code { font-size: .9em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.cs-facts {
+  list-style: none; padding: 0; margin: 0 0 8px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+}
+.cs-facts li { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.cs-facts strong { display: block; font: 600 24px/1.2 var(--serif); color: var(--ink); }
+.cs-facts span { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.cs-steps { padding-left: 22px; margin: 0; }
+.cs-steps li { margin-bottom: 10px; }
+.cs-steps li::marker { color: var(--muted); font-weight: 600; }
+.cs .points li { margin-bottom: 8px; }
+.cs-back { padding: 8px 0 24px; }
+
+@media (max-width: 640px) {
+  .cs h2 { font-size: 25px; }
+  .cs-facts { grid-template-columns: 1fr; }
+}

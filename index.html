@@ -31,6 +31,7 @@
     <a href="#publications">Research</a>
     <a href="#projects">Projects</a>
     <a href="#education">Education</a>
+    <a href="work.html">Work</a>
   </nav>
   <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
     <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -52,10 +53,10 @@
   <section class="intro">
     <div class="intro-text">
       <h1>Leo Yao</h1>
-      <p class="aka">Li-Hung Yao · Founding Engineer &amp; Team Lead at <a href="https://agaruda.io/solutions">Agaruda</a></p>
-      <p class="lede">I work where language-model research meets production systems.</p>
-      <p>At Agaruda, I lead and build an enterprise AI platform — multi-agent orchestration, multi-tenant services, and hybrid cloud/on-prem deployment. I'm also the part-time founding engineer of <a href="https://app.psybypsy.com/">PSY by PSY</a>, a mental-health journaling app. My research has focused on making language models reason reliably in clinical settings, from preference optimization for medical QA to emergency-department triage.</p>
-      <p>Previously, I built AI products at Proto.cx, worked on VxRail lifecycle management at Dell, and developed in-vehicle diagnostics for Toyota at Garmin. I hold an M.S. in Computer Science from National Taiwan University and was an exchange student at Tsinghua University in Beijing. My work in medical AI has been cited 200+ times.</p>
+      <p class="aka">Li-Hung Yao · Founding Engineer at <a href="https://agaruda.io/solutions">Agaruda</a></p>
+      <p class="lede">I build and deliver AI infrastructure — from GPU servers in the data center to the models running on them.</p>
+      <p>At Agaruda, I lead the platform services — backend, AI agents, and infrastructure — for an enterprise AI and data-center management platform, and serve as its technical program manager, turning customer and executive requirements into delivery across five teams. I'm also the part-time founding engineer of <a href="https://app.psybypsy.com/">PSY by PSY</a>, a mental-health app with over 5,000 registered users.</p>
+      <p>Previously, I built AI products at Proto.cx, worked on VxRail lifecycle management at Dell, and developed in-vehicle diagnostics for Toyota at Garmin. I hold an M.S. in Computer Science from National Taiwan University and was an exchange student at Tsinghua University in Beijing. My research on medical AI — reliable clinical reasoning with language models, speech-based dementia screening, and emergency-department triage — has been cited 200+ times.</p>
       <ul class="links">
         <li><a href="https://drive.google.com/drive/folders/1VOfuHR4so3LOCjLgKlZGO3yfmim6LgyC?usp=sharing">CV</a></li>
         <li><a href="https://scholar.google.com/citations?user=OP_k9W8AAAAJ">Google Scholar</a></li>
@@ -83,13 +84,16 @@
         <time>2025 – now</time>
         <div>
           <h3><a href="https://agaruda.io/solutions">Agaruda</a></h3>
-          <p class="sub">Founding Engineer · Team Lead</p>
-          <p>Enterprise AI and data-center platform. Team lead and primary developer for backend and infrastructure.</p>
+          <p class="sub">Founding Engineer · Platform (Backend, AI Agents, Infrastructure) &amp; TPM</p>
+          <p>Enterprise AI and data-center infrastructure management (DCIM) platform for on-prem and air-gapped data centers, with organization-level multi-tenancy down to the data layer.</p>
           <ul class="points">
-            <li>Designed multi-agent orchestration, tenant-aware state, and hybrid cloud/on-prem deployment across 10 core services and 50+ infrastructure components.</li>
-            <li>Coordinate delivery across backend/infra, frontend, AI, 3D/Omniverse, and design — 15 people in five teams.</li>
+            <li>As TPM, turn customer and executive requirements into the roadmap, set technical direction, and drive delivery across five teams (15 people): backend/infra, frontend, AI, 3D/Omniverse, and design.</li>
+            <li>Led the AI platform: evaluated agent frameworks and standardized on Agno, shipped multi-agent services with MCP tools, a curated skill library, and human-in-the-loop review, and stood up self-hosted LLM inference (vLLM + LiteLLM) on RTX PRO 6000 GPUs.</li>
+            <li>Delivered a self-service GPU compute platform (internal beta) with on-demand GPU instances, Run:ai fractional allocation, and OpenAI-compatible model endpoints.</li>
+            <li>Built the platform infrastructure end to end — Kubernetes (RKE2), PostgreSQL HA, Vault, OpenSearch, and GPU workers — with a one-command installer, safe upgrades for air-gapped sites, and an audit and observability stack (OpenTelemetry and a Python/Go audit SDK).</li>
           </ul>
-          <p class="stack">FastAPI · vLLM · LiteLLM · Agno · pgvector · Kubernetes/RKE2</p>
+          <p class="more"><a href="work.html">Read the case studies →</a></p>
+          <p class="stack">FastAPI · Go · Agno · MCP · vLLM · LiteLLM · Run:ai · Kubernetes/RKE2 · OpenTelemetry · Vault · Ansible</p>
         </div>
       </li>
       <li>
@@ -97,9 +101,9 @@
         <div>
           <h3><a href="https://app.psybypsy.com/">PSY by PSY</a> <span class="tag">Part-time</span></h3>
           <p class="sub">Founding Engineer</p>
-          <p>Mental-health journaling and community app on web and iOS, with Android planned. Own the technical roadmap end to end and lead two engineers.</p>
+          <p>Mental-health journaling and community app on web and iOS, with Android planned, and over 5,000 registered users. Own the technical roadmap end to end and lead two engineers.</p>
           <ul class="points">
-            <li>Re-architecting the backend in Go with a hexagonal (ports-and-adapters) design: a low-latency API server plus a transactional-outbox worker for AI generation, payments, and push notifications.</li>
+            <li>Leading a backend rebuild in Go with a hexagonal (ports-and-adapters) design: a low-latency API server plus a transactional-outbox worker for AI generation, payments, and push notifications.</li>
             <li>Built LLM features for journaling feedback and coaching, with safety layers for crisis and risk detection evaluated on de-identified data.</li>
             <li>Own security and infrastructure: codebase-wide security review, payment and in-app subscription integration, and CI/CD and deployment.</li>
           </ul>
@@ -128,11 +132,11 @@
         <time>2021 – 2022</time>
         <div>
           <h3><a href="https://www.toyota.com.tw/Drive+/2.0/">Garmin</a></h3>
-          <p class="sub">Software Engineer II · Automotive OEM</p>
+          <p class="sub">Software Engineer · Automotive OEM</p>
           <p>Android Automotive head-unit software for Toyota models including the Corolla Altis, Yaris, and RAV4.</p>
           <ul class="points">
-            <li>Built a hardware diagnostic app with the hardware team, monitoring 23 components such as battery voltage, CPU temperature, GPS, radio, and speed, and implemented the radio UI for 9- and 12-inch displays.</li>
-            <li>Owned the logging service: log search, screenshots, and a debugging API for all developers and testers. Its movable floating debug window is used by about 100 engineers and production-line staff, cutting factory troubleshooting time by 20%.</li>
+            <li>Built a hardware diagnostic app with the hardware team, monitoring 23 components such as battery voltage, CPU temperature, GPS, radio, and speed, cutting factory troubleshooting time by 20%; also implemented the radio UI for 9- and 12-inch displays.</li>
+            <li>Owned the logging service: log search, screenshots, and a debugging API that improved debugging efficiency by 33% for 20+ developers; its movable floating debug window is used by about 100 engineers and production-line staff.</li>
             <li>Shipped five features and resolved five critical issues within five months of joining; designed an encryption mechanism that splits basic and advanced software editions.</li>
           </ul>
           <p class="stack">Android · Java · Linux · Shell · Jenkins/Gerrit CI · Coverity</p>
@@ -296,7 +300,7 @@
         </div>
       </li>
       <li>
-        <time>2018 – 2020</time>
+        <time>2018 – 2021</time>
         <div>
           <h3>National Taiwan University</h3>
           <p class="sub">M.S. in Computer Science</p>
