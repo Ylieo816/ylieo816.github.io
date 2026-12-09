@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building a multi-tenant GPU platform: what the scheduler solves, and what it doesn't · Leo Yao</title>
+<meta name="description" content="Designing a multi-tenant GPU platform (GPU machines, model endpoints, shared pools) with Run:ai GPU slicing and a tokens-per-watt method.">
+<meta name="author" content="Leo Yao">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Building a multi-tenant GPU platform: what the scheduler solves, and what it doesn't · Leo Yao">
+<meta property="og:description" content="Designing a multi-tenant GPU platform (GPU machines, model endpoints, shared pools) with Run:ai GPU slicing and a tokens-per-watt method.">
+<meta property="og:url" content="https://ylieo816.github.io/work/gpu-platform.html">
+<meta property="og:image" content="https://ylieo816.github.io/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f5fae'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='white'%3ELY%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<script>
+  try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap topbar">
+  <a class="mark" href="../index.html">Leo Yao</a>
+  <nav aria-label="Site">
+    <a href="../index.html#experience">Experience</a>
+    <a href="../work.html">Work</a>
+    <a href="../index.html">Home</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</header>
+<script>
+  document.querySelector('.theme-toggle').addEventListener('click', function () {
+    var root = document.documentElement;
+    var current = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = current === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+</script>
+
+<main id="main" class="wrap">
+  <p class="cs-crumb"><a href="../work.html">← All case studies</a></p>
+  <article class="cs cs-single">
+    <p class="cs-kicker">GPU platform · Scheduling</p>
+    <h1 class="cs-title">Building a multi-tenant GPU platform: what the scheduler solves, and what it doesn't</h1>
+    <ul class="cs-facts"><li><strong>3 → 1</strong><span>products sharing one launch spec</span></li><li><strong>GB</strong><span>GPU memory chosen per machine, not pre-cut slices</span></li><li><strong>2–3×</strong><span>multi-GPU slowdown avoided with one NCCL setting</span></li></ul>
+
+    <h2>The problem</h2>
+    <p>We had data-center GPUs and wanted to sell them as compute. Looking at the market, there are really two ways to do it: sell <em>machines</em> — pick a GPU, get something you can SSH into, pay by the second — or sell <em>inference</em> — get a URL and a key, pay by the token. We wanted both, on the same cards, without building two platforms. And we wanted it self-service: a GPU machine you can log into within minutes, not after a sales call.</p>
+    <p>That became three products: <strong>GPU machines</strong> (GaaS), <strong>dedicated model endpoints</strong> for a single tenant (MaaS), and <strong>shared model pools</strong> that many tenants call and pay for by the token (TaaS). The platform is in internal beta.</p>
+
+    <figure class="diagram" role="group" aria-label="GPU platform layers"><div class="flow"><div class="stage"><p class="stage-label">Products</p><div class="node">GPU machines<small>GaaS · SSH, notebooks</small></div><div class="node">Dedicated endpoint<small>MaaS · one tenant</small></div><div class="node">Shared model pool<small>TaaS · billed by token</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Contract</p><div class="node key">Launch spec<small>image · command · ports · health check</small></div><div class="node">Resources<small>GPU count × memory, CPU, disk</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Platform</p><div class="node">Controller<small>namespace · disk · pod</small></div><div class="node key">Runtime port<small>swappable GPU driver</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Scheduler</p><div class="node">Whole GPUs<small>kube-scheduler</small></div><div class="node">GPU-memory slices<small>Run:ai</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Hardware</p><div class="node">GPU nodes<small>whole cards, passed through</small></div></div></div><div class="flow-alt"><p class="stage-label">Request path for model endpoints</p><div class="flow"><div class="stage"><div class="node">Client<small>tenant API key</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node key">Our gateway<small>who · allowed · usage</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">Envoy AI Gateway<small>picks pool by model</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">Endpoint picker<small>queue · KV cache</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">vLLM replica</div></div></div></div><figcaption>Everything above the launch spec knows about products; nothing below it does. The gateway decides who may call what and records usage; routing to a replica is Envoy's job.</figcaption></figure>
+
+    <h2>Design decisions</h2>
+    <ul class="points">
+      <li><strong>Machines first, inference on top.</strong> A model endpoint is a long-running machine plus an exposed port, routing and keys — so inference can be built on machines, but not the other way round.</li>
+      <li><strong>The lower layer doesn't know what it's running.</strong> Every product resolves to the same launch spec: image, command, ports, health check and resources. The controller only ever sees that spec, so its code never mentions models, API keys or tokens. Billing, expiry and who may launch what live in the application layer, and a new product only touches that layer.</li>
+      <li><strong>Whole cards first, but the model carries memory from day one.</strong> The first version sold whole GPUs, because whole cards can always be split later while handed-out slices can't be merged back without evicting someone. The API still took GPU memory as a field from the start, so slicing later needed no API or schema change.</li>
+      <li><strong>Slice at pod creation, not ahead of time.</strong> vGPU profiles are fixed before a VM boots, MIG layouts before workloads land, and time-slicing has no memory limit at all. Only software-level sharing lets a machine ask for exactly 16 or 40 GB when it starts — that's what we needed, and it's what Run:ai provides.</li>
+      <li><strong>The scheduler sits behind a port.</strong> GPU placement is one interface with two drivers: whole cards through the standard Kubernetes scheduler, or memory slices through Run:ai. The integration is shallow — a scheduler name, a queue label and a memory annotation on the pod — so an open-source scheduler can replace it as one more driver. We also don't keep our own count of free GPU memory; the scheduler is the source of truth, and a request that doesn't fit simply waits.</li>
+      <li><strong>Constrain placement, never pin it.</strong> To keep replicas apart or on chosen nodes we use node affinity and pod anti-affinity, never a hard-coded node name, which would bypass the scheduler and corrupt its accounting.</li>
+      <li><strong>Bill allocation, not utilization.</strong> A GPU handed to you is a GPU nobody else can use. The usage ledger is written on lifecycle events rather than by sampling, so it can be reconciled: open records must always equal running pods. GPU utilization and power are shown to customers as guidance and kept out of billing.</li>
+      <li><strong>Separate "who" from "where".</strong> For shared pools our gateway checks the tenant's key, rate limits, model access and records token usage. An AI gateway then routes by the requested model, and an endpoint picker chooses the replica by queue length and KV-cache state. A plain Service turned out to pin connections to a single replica.</li>
+    </ul>
+
+    <h2>What we learned the hard way</h2>
+    <ul class="points">
+      <li><strong>Memory is isolated; compute is not.</strong> We tried to exceed a slice and to bypass the limit by loading a renamed copy of the CUDA library — both were blocked. But the limit is enforced by intercepting CUDA calls, not by hardware, and the GPU's compute is shared by time. Selling slices to tenants who don't trust each other has to be reflected in the terms.</li>
+      <li><strong>Multi-GPU slices broke NCCL.</strong> Tensor-parallel inference across two sliced GPUs failed while NCCL set up shared memory under the interception layer. Disabling shared memory made it work but 2–3× slower; turning off NCCL's cuMem allocation instead (<code>NCCL_CUMEM_ENABLE=0</code>) matched whole-card speed. Every multi-GPU machine now gets that setting automatically.</li>
+      <li><strong>One label stalled every slice.</strong> A single simulated GPU node carrying a particular label switched the scheduler into a fake-GPU mode for the whole cluster, and every real slice hung while starting. There is no setting to turn it off, so the rule is simply that no node may carry that label.</li>
+      <li><strong>Not every Kubernetes feature is honored.</strong> The GPU scheduler ignored topology spread constraints in our tests, which is why placement uses anti-affinity.</li>
+      <li><strong>Multi-GPU means equal shares on one host.</strong> A 128 GB machine is two 64 GB shares, not 96 + 32: the scheduler only splits evenly, and tensor parallelism splits a model evenly too. Even splits also leave more usable room for other tenants.</li>
+    </ul>
+
+    <h2>Measuring efficiency: tokens per watt</h2>
+    <p>Once inference is a product, the question becomes how much useful output each unit of energy buys. "Tokens per watt" sounds like one number, but the answer depends on where you draw the boundary — the same workload produces very different figures at the GPU, at the server, and at the facility meter. We defined three tiers with the same numerator and different denominators:</p>
+    <ul class="points">
+      <li><strong>GPU tier</strong> — tokens per joule of GPU energy. Useful for tuning models and engines; always the most flattering figure.</li>
+      <li><strong>IT tier</strong> — tokens per joule of whole-server energy, including CPUs, memory and fans.</li>
+      <li><strong>Facility tier</strong> — server energy scaled by the site's power usage effectiveness. Multiplied by the electricity tariff, it becomes energy cost per million tokens — the figure a business can act on.</li>
+    </ul>
+
+    <figure class="diagram" role="group" aria-label="Tokens per watt measurement"><div class="flow"><div class="stage"><p class="stage-label">Tokens</p><div class="node">Inference engine<small>generated-token counter</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Energy</p><div class="node">GPU<small>DCGM energy counter</small></div><div class="node">Server<small>BMC · rack PDU</small></div><div class="node">Facility<small>meters · PUE</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Attribution</p><div class="node">Scheduler<small>which GPU serves which workload</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Store</p><div class="node key">Raw counters only<small>same window, same nodes</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Report</p><div class="node key">Three tiers<small>GPU · IT · facility</small></div><div class="node">Divide at query time<small>never average ratios</small></div></div></div><figcaption>One numerator, three denominators. Each tier answers a different question, so they are reported side by side and never mixed.</figcaption></figure>
+
+    <p>The measurement rules matter more than the formula:</p>
+    <ul class="points">
+      <li>Tokens and energy are counted over the same window on the same set of inference nodes.</li>
+      <li>Only raw counters (tokens, joules) are stored; ratios are computed at query time and never summed or averaged.</li>
+      <li>Different models and precisions are never mixed, and measured data is kept apart from simulated data.</li>
+      <li>Idle GPU energy is reported as unattributed, rather than quietly spread across tenants.</li>
+    </ul>
+    <p>We validated the method on real hardware; the measured figures stay internal.</p>
+
+    <h2>Still open</h2>
+    <ul class="points">
+      <li>Which tier becomes the headline metric — teams reporting different tiers would publish different numbers for the same system.</li>
+      <li>How to attribute idle energy and shared-GPU power fairly between tenants, and what virtualized GPUs can report about their own power.</li>
+      <li>Bare-metal acceptance testing and wiping nodes between tenants, and whether downtime from node failures is refunded.</li>
+    </ul>
+  </article>
+  <nav class="cs-pager" aria-label="Case studies"><a class="prev" href="llm-serving.html"><span>← Previous</span>Serving LLMs on a three-GPU node, and growing it into a GPU platform</a><a class="next" href="supply-chain.html"><span>Next →</span>A software and model supply chain for air-gapped sites</a></nav>
+</main>
+
+<footer class="wrap">
+  <p>© 2026 Leo Yao · <a href="mailto:leoyao816@gmail.com">leoyao816@gmail.com</a></p>
+  <p class="credit">Details are generalized; no customer or confidential information is included.</p>
+</footer>
+</body>
+</html>

@@ -166,27 +166,6 @@ LLM_DIAGRAM = figure(
             "Every request goes through one gateway, so agents never talk to a model directly.",
 )
 
-PLATFORM_DIAGRAM = figure(
-    "Self-service GPU platform",
-    flow(
-        stage("Customer",
-              node("Console & API", "company token")),
-        stage("Control plane",
-              node("Controller", "GPU instance resource", key=True)),
-        stage("Tenant namespace",
-              node("Whole-GPU instance", "kube-scheduler"),
-              node("GPU slice", "Run:ai, by memory"),
-              node("Model endpoint", "vLLM template")),
-        stage("Access",
-              node("Gateway", "API key · rate limits", key=True),
-              node("SSH · browser IDE")),
-        stage("Result",
-              node("OpenAI-compatible URL")),
-    ),
-    caption="Internal beta. Each tenant gets its own namespace with network isolation; GPU slicing and multi-GPU "
-            "instances are opt-in.",
-)
-
 SUPPLY_DIAGRAM = figure(
     "Software and model supply chain",
     flow(
@@ -289,9 +268,7 @@ LLM_BODY = f"""
     <p>DCGM exporter and node exporter feed Grafana dashboards for GPU hardware and for vLLM serving across five physical GPUs. Readings were checked against <code>nvidia-smi</code> to within about 1 MiB and 0.25 W.</p>
 
     <h2>From one node to a platform</h2>
-    <p>The same lessons shaped a self-service GPU compute platform, now in internal beta. Customers start GPU instances on demand — each in its own namespace with network isolation, on whole cards by default or on a slice of GPU memory through Run:ai. Model endpoints work the same way: pick a model template, get an OpenAI-compatible URL with its own API key, behind per-client and per-instance rate limits.</p>
-
-    {PLATFORM_DIAGRAM}
+    <p>The same lessons shaped a self-service GPU compute platform, now in internal beta: GPU machines, dedicated model endpoints and shared model pools on the same cards. How we sliced GPUs between tenants, what the scheduler did and didn't solve, and how we measure efficiency are in <a href="gpu-platform.html">the GPU platform case study</a>.</p>
 """
 
 SUPPLY_BODY = f"""
@@ -330,6 +307,115 @@ SUPPLY_BODY = f"""
     <p>The customer guide states what the SBOMs cannot show: binaries without version metadata are invisible to the scanners, scanners only read top-level components unless nested images are split out, and results change as vulnerability databases update — which is why sites should rescan rather than trust a report from delivery day. Saying this up front made the security questionnaire answers easier to defend.</p>
 """
 
+GPU_LAYERS_DIAGRAM = figure(
+    "GPU platform layers",
+    flow(
+        stage("Products",
+              node("GPU machines", "GaaS · SSH, notebooks"),
+              node("Dedicated endpoint", "MaaS · one tenant"),
+              node("Shared model pool", "TaaS · billed by token")),
+        stage("Contract",
+              node("Launch spec", "image · command · ports · health check", key=True),
+              node("Resources", "GPU count × memory, CPU, disk")),
+        stage("Platform",
+              node("Controller", "namespace · disk · pod"),
+              node("Runtime port", "swappable GPU driver", key=True)),
+        stage("Scheduler",
+              node("Whole GPUs", "kube-scheduler"),
+              node("GPU-memory slices", "Run:ai")),
+        stage("Hardware",
+              node("GPU nodes", "whole cards, passed through")),
+    ),
+    alt("Request path for model endpoints",
+        stage("", node("Client", "tenant API key")),
+        stage("", node("Our gateway", "who · allowed · usage", key=True)),
+        stage("", node("Envoy AI Gateway", "picks pool by model")),
+        stage("", node("Endpoint picker", "queue · KV cache")),
+        stage("", node("vLLM replica"))),
+    caption="Everything above the launch spec knows about products; nothing below it does. The gateway decides who "
+            "may call what and records usage; routing to a replica is Envoy's job.",
+)
+
+TPW_DIAGRAM = figure(
+    "Tokens per watt measurement",
+    flow(
+        stage("Tokens",
+              node("Inference engine", "generated-token counter")),
+        stage("Energy",
+              node("GPU", "DCGM energy counter"),
+              node("Server", "BMC · rack PDU"),
+              node("Facility", "meters · PUE")),
+        stage("Attribution",
+              node("Scheduler", "which GPU serves which workload")),
+        stage("Store",
+              node("Raw counters only", "same window, same nodes", key=True)),
+        stage("Report",
+              node("Three tiers", "GPU · IT · facility", key=True),
+              node("Divide at query time", "never average ratios")),
+    ),
+    caption="One numerator, three denominators. Each tier answers a different question, so they are reported side by side "
+            "and never mixed.",
+)
+
+GPU_BODY = f"""
+    <p class="cs-kicker">GPU platform · Scheduling</p>
+    <h1 class="cs-title">Building a multi-tenant GPU platform: what the scheduler solves, and what it doesn't</h1>
+    {facts(("3 → 1", "products sharing one launch spec"), ("GB", "GPU memory chosen per machine, not pre-cut slices"), ("2–3×", "multi-GPU slowdown avoided with one NCCL setting"))}
+
+    <h2>The problem</h2>
+    <p>We had data-center GPUs and wanted to sell them as compute. Looking at the market, there are really two ways to do it: sell <em>machines</em> — pick a GPU, get something you can SSH into, pay by the second — or sell <em>inference</em> — get a URL and a key, pay by the token. We wanted both, on the same cards, without building two platforms. And we wanted it self-service: a GPU machine you can log into within minutes, not after a sales call.</p>
+    <p>That became three products: <strong>GPU machines</strong> (GaaS), <strong>dedicated model endpoints</strong> for a single tenant (MaaS), and <strong>shared model pools</strong> that many tenants call and pay for by the token (TaaS). The platform is in internal beta.</p>
+
+    {GPU_LAYERS_DIAGRAM}
+
+    <h2>Design decisions</h2>
+    <ul class="points">
+      <li><strong>Machines first, inference on top.</strong> A model endpoint is a long-running machine plus an exposed port, routing and keys — so inference can be built on machines, but not the other way round.</li>
+      <li><strong>The lower layer doesn't know what it's running.</strong> Every product resolves to the same launch spec: image, command, ports, health check and resources. The controller only ever sees that spec, so its code never mentions models, API keys or tokens. Billing, expiry and who may launch what live in the application layer, and a new product only touches that layer.</li>
+      <li><strong>Whole cards first, but the model carries memory from day one.</strong> The first version sold whole GPUs, because whole cards can always be split later while handed-out slices can't be merged back without evicting someone. The API still took GPU memory as a field from the start, so slicing later needed no API or schema change.</li>
+      <li><strong>Slice at pod creation, not ahead of time.</strong> vGPU profiles are fixed before a VM boots, MIG layouts before workloads land, and time-slicing has no memory limit at all. Only software-level sharing lets a machine ask for exactly 16 or 40 GB when it starts — that's what we needed, and it's what Run:ai provides.</li>
+      <li><strong>The scheduler sits behind a port.</strong> GPU placement is one interface with two drivers: whole cards through the standard Kubernetes scheduler, or memory slices through Run:ai. The integration is shallow — a scheduler name, a queue label and a memory annotation on the pod — so an open-source scheduler can replace it as one more driver. We also don't keep our own count of free GPU memory; the scheduler is the source of truth, and a request that doesn't fit simply waits.</li>
+      <li><strong>Constrain placement, never pin it.</strong> To keep replicas apart or on chosen nodes we use node affinity and pod anti-affinity, never a hard-coded node name, which would bypass the scheduler and corrupt its accounting.</li>
+      <li><strong>Bill allocation, not utilization.</strong> A GPU handed to you is a GPU nobody else can use. The usage ledger is written on lifecycle events rather than by sampling, so it can be reconciled: open records must always equal running pods. GPU utilization and power are shown to customers as guidance and kept out of billing.</li>
+      <li><strong>Separate "who" from "where".</strong> For shared pools our gateway checks the tenant's key, rate limits, model access and records token usage. An AI gateway then routes by the requested model, and an endpoint picker chooses the replica by queue length and KV-cache state. A plain Service turned out to pin connections to a single replica.</li>
+    </ul>
+
+    <h2>What we learned the hard way</h2>
+    <ul class="points">
+      <li><strong>Memory is isolated; compute is not.</strong> We tried to exceed a slice and to bypass the limit by loading a renamed copy of the CUDA library — both were blocked. But the limit is enforced by intercepting CUDA calls, not by hardware, and the GPU's compute is shared by time. Selling slices to tenants who don't trust each other has to be reflected in the terms.</li>
+      <li><strong>Multi-GPU slices broke NCCL.</strong> Tensor-parallel inference across two sliced GPUs failed while NCCL set up shared memory under the interception layer. Disabling shared memory made it work but 2–3× slower; turning off NCCL's cuMem allocation instead (<code>NCCL_CUMEM_ENABLE=0</code>) matched whole-card speed. Every multi-GPU machine now gets that setting automatically.</li>
+      <li><strong>One label stalled every slice.</strong> A single simulated GPU node carrying a particular label switched the scheduler into a fake-GPU mode for the whole cluster, and every real slice hung while starting. There is no setting to turn it off, so the rule is simply that no node may carry that label.</li>
+      <li><strong>Not every Kubernetes feature is honored.</strong> The GPU scheduler ignored topology spread constraints in our tests, which is why placement uses anti-affinity.</li>
+      <li><strong>Multi-GPU means equal shares on one host.</strong> A 128 GB machine is two 64 GB shares, not 96 + 32: the scheduler only splits evenly, and tensor parallelism splits a model evenly too. Even splits also leave more usable room for other tenants.</li>
+    </ul>
+
+    <h2>Measuring efficiency: tokens per watt</h2>
+    <p>Once inference is a product, the question becomes how much useful output each unit of energy buys. "Tokens per watt" sounds like one number, but the answer depends on where you draw the boundary — the same workload produces very different figures at the GPU, at the server, and at the facility meter. We defined three tiers with the same numerator and different denominators:</p>
+    <ul class="points">
+      <li><strong>GPU tier</strong> — tokens per joule of GPU energy. Useful for tuning models and engines; always the most flattering figure.</li>
+      <li><strong>IT tier</strong> — tokens per joule of whole-server energy, including CPUs, memory and fans.</li>
+      <li><strong>Facility tier</strong> — server energy scaled by the site's power usage effectiveness. Multiplied by the electricity tariff, it becomes energy cost per million tokens — the figure a business can act on.</li>
+    </ul>
+
+    {TPW_DIAGRAM}
+
+    <p>The measurement rules matter more than the formula:</p>
+    <ul class="points">
+      <li>Tokens and energy are counted over the same window on the same set of inference nodes.</li>
+      <li>Only raw counters (tokens, joules) are stored; ratios are computed at query time and never summed or averaged.</li>
+      <li>Different models and precisions are never mixed, and measured data is kept apart from simulated data.</li>
+      <li>Idle GPU energy is reported as unattributed, rather than quietly spread across tenants.</li>
+    </ul>
+    <p>We validated the method on real hardware; the measured figures stay internal.</p>
+
+    <h2>Still open</h2>
+    <ul class="points">
+      <li>Which tier becomes the headline metric — teams reporting different tiers would publish different numbers for the same system.</li>
+      <li>How to attribute idle energy and shared-GPU power fairly between tenants, and what virtualized GPUs can report about their own power.</li>
+      <li>Bare-metal acceptance testing and wiping nodes between tenants, and whether downtime from node failures is refunded.</li>
+    </ul>
+"""
+
 STUDIES = [
     dict(slug="audit-logging", kicker="Audit & observability · Security",
          title="Audit logs that survive outages on air-gapped sites",
@@ -343,6 +429,12 @@ STUDIES = [
          chain=[("Agents", False), ("LiteLLM gateway", True), ("vLLM on 3 GPUs", True), ("DCGM + Grafana", False)],
          desc="Self-hosted LLM serving with vLLM and LiteLLM on RTX PRO 6000 GPUs, and a self-service GPU platform.",
          body=LLM_BODY),
+    dict(slug="gpu-platform", kicker="GPU platform · Scheduling",
+         title="Building a multi-tenant GPU platform: what the scheduler solves, and what it doesn't",
+         summary="GPU machines, dedicated model endpoints and shared pools on the same cards: slicing GPU memory with Run:ai, the bugs we hit, and how we measure tokens per watt.",
+         chain=[("Products", False), ("Launch spec", True), ("Runtime port", True), ("Run:ai slices", False), ("Tokens per watt", False)],
+         desc="Designing a multi-tenant GPU platform (GPU machines, model endpoints, shared pools) with Run:ai GPU slicing and a tokens-per-watt method.",
+         body=GPU_BODY),
     dict(slug="supply-chain", kicker="Supply-chain security · Compliance",
          title="A software and model supply chain for air-gapped sites",
          summary="Deterministic SBOMs for containers, machine images and AI models, model lineage and licenses, vulnerability gates, and pull-request security checks.",
