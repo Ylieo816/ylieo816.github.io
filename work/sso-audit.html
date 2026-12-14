@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From shared admin accounts to audit logs that name a person · Leo Yao</title>
+<meta name="description" content="Single sign-on with Keycloak across infrastructure consoles, wired into audit logs so every action traces to a person.">
+<meta name="author" content="Leo Yao">
+<meta property="og:type" content="article">
+<meta property="og:title" content="From shared admin accounts to audit logs that name a person · Leo Yao">
+<meta property="og:description" content="Single sign-on with Keycloak across infrastructure consoles, wired into audit logs so every action traces to a person.">
+<meta property="og:url" content="https://ylieo816.github.io/work/sso-audit.html">
+<meta property="og:image" content="https://ylieo816.github.io/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f5fae'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='white'%3ELY%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<script>
+  try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap topbar">
+  <a class="mark" href="../index.html">Leo Yao</a>
+  <nav aria-label="Site">
+    <a href="../index.html#experience">Experience</a>
+    <a href="../work.html">Work</a>
+    <a href="../index.html">Home</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</header>
+<script>
+  document.querySelector('.theme-toggle').addEventListener('click', function () {
+    var root = document.documentElement;
+    var current = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = current === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+</script>
+
+<main id="main" class="wrap">
+  <p class="cs-crumb"><a href="../work.html">← All case studies</a></p>
+  <article class="cs cs-single">
+    <p class="cs-kicker">Identity · Audit</p>
+    <h1 class="cs-title">From shared admin accounts to audit logs that name a person</h1>
+    <ul class="cs-facts"><li><strong>6</strong><span>infrastructure consoles plus the product on one sign-in</span></li><li><strong>63</strong><span>events from 5 systems traced to one person in a day</span></li><li><strong>8 h</strong><span>SSH certificates instead of a shared key</span></li></ul>
+
+    <h2>The problem</h2>
+    <p>We had built an audit pipeline that could answer "what changed, when" — but not "who". On a customer site, Grafana, Vault, Kubernetes, the automation runner, Rancher, object storage and our own product each kept their own accounts, and in practice people shared admin logins. The audit trail was full of <code>admin</code>, <code>root</code>, hashes and unresolved IDs. Shared accounts make an audit trail almost useless in an incident review, and they are the first thing an auditor asks about.</p>
+    <p>The constraints: sites are often air-gapped; a customer might use Active Directory, plain LDAP, their own identity provider, or no directory at all; and sign-in must not become the thing that locks operators out during an outage.</p>
+
+    <figure class="diagram" role="group" aria-label="Identity to audit architecture"><div class="flow"><div class="stage"><p class="stage-label">Directory</p><div class="node">AD / LDAP<small>read-only federation</small></div><div class="node">Customer IdP<small>OIDC · SAML</small></div><div class="node">Local accounts<small>no directory</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Site IdP</p><div class="node key">Keycloak<small>broker · standard OIDC only</small></div><div class="node">Groups<small>Admins · Operators · Viewers · Auditors</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Consoles</p><div class="node">Grafana · Rancher</div><div class="node">Vault · MinIO</div><div class="node">Kubernetes · Semaphore</div><div class="node">DCIM product<small>Code + PKCE</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Audit gateway</p><div class="node key">Roster lookup<small>account → person</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><p class="stage-label">Audit search</p><div class="node">actor.person<small>one name across systems</small></div></div></div><div class="flow-alt"><p class="stage-label">Host logins</p><div class="flow"><div class="stage"><div class="node">OIDC login to Vault</div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">8-hour SSH certificate<small>key ID = account</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node key">sshd log → same roster</div></div></div></div><div class="flow-alt"><p class="stage-label">Login events</p><div class="flow"><div class="stage"><div class="node">Keycloak event API</div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">Converter<small>account name via admin API</small></div></div><div class="arrow" aria-hidden="true"></div><div class="stage"><div class="node">Same gateway<small>auth.login · failures</small></div></div></div></div><figcaption>Keycloak gives every console the same identity and groups; each system keeps its own permissions. The audit gateway maps each system's version of a user to one person, without changing the original record.</figcaption></figure>
+
+    <h2>Key decisions</h2>
+    <ol class="cs-steps">
+      <li><strong>One identity provider per site, used as a broker.</strong> I compared Keycloak with authentik, Zitadel, Dex, Ory, building it into our product, and pointing every service at LDAP. Keycloak won on directory federation, offline installs and maintenance record. Its cost is a ~1 GB Java service, so it runs on its own small machine.</li>
+      <li><strong>Products depend on standard OIDC only.</strong> Issuer, signing keys, username and groups — nothing Keycloak-specific. Swapping the identity provider means changing one URL.</li>
+      <li><strong>Authentication is central; authorization stays local.</strong> Keycloak hands out identity and four groups. Each system maps those groups to its own roles — Vault policies, Kubernetes RBAC, the product's role map — so a misconfigured group can't grant more than that system allows.</li>
+      <li><strong>Outside the cluster it protects.</strong> If the identity provider runs inside Kubernetes and Kubernetes trusts the identity provider, one outage takes out both. Every system also keeps a break-glass account that bypasses SSO, rotated once SSO is live.</li>
+      <li><strong>A hardened baseline checked by the installer.</strong> Only OIDC paths are public; self-registration, password reset and password grants are off; brute-force lockout is on; users can't rename themselves; the admin console is internal-only; critical Keycloak CVEs are patched within seven days.</li>
+    </ol>
+
+    <h2>Closing the loop to audit</h2>
+    <p>Single sign-on alone doesn't fix the audit trail, because every system records the same person differently: one as <code>alice</code>, another as <code>oidc:alice</code>, Vault as <code>oidc-alice</code>, object storage as a hash. Three changes closed the gap:</p>
+    <ul class="points">
+      <li><strong>A roster built from groups.</strong> A job exports group members from Keycloak and merges them, add-only, into the audit roster, with every alias a person has in each system. The gateway looks a record up and adds <code>actor.person</code> without touching the original fields. Duplicate aliases across systems are rejected, so one record can't be attributed to two people.</li>
+      <li><strong>Login events as an audit source.</strong> Keycloak's own logs carry only a user ID, and the name typed at login can be anything. A converter reads events from the admin API, resolves the canonical username, and hashes anything typed into the username box that looks like it could be a password.</li>
+      <li><strong>Fixing each source's blind spots.</strong> Vault events always record how a token was issued; object-storage sessions use the token's username instead of an internal hash; actions taken in Kubernetes through Rancher are traced back to the person; machine accounts are labeled as services instead of counting as "unknown person".</li>
+    </ul>
+    <p>Host logins were the last shared key. Rather than join every machine to a domain — impossible when a customer has no AD — engineers sign in to Vault and get an 8-hour SSH certificate whose key ID is their account. The shared key remains for automation and emergencies, and interactive use of it raises a critical alert.</p>
+
+    <h2>Results</h2>
+    <ul class="points">
+      <li>A proof of concept on a development site in four days: AD sign-in to all six consoles and the product, with group-based roles checked both ways — expected access allowed, forged and expired tokens and over-privileged actions refused.</li>
+      <li>On the validation day, 63 audit records from five systems — product, identity provider, Vault, object storage and Kubernetes — all resolved to the same person.</li>
+      <li>Packaged into the on-prem installer over the following week as a series of small pull requests, behind a site switch that is off by default, so sites that don't enable it are unchanged.</li>
+    </ul>
+
+    <h2>What I wrote down instead of hiding</h2>
+    <p>The decision record lists what doesn't work yet: the open-source Grafana edition has no structured audit log; revoking an SSH certificate isn't instant (up to 8 hours, unless a revocation list is pushed); a reused username would be attributed to the previous owner until matching moves to Keycloak's immutable user ID; and a few clients can't use PKCE, so they rely on client secrets. Auditors trust a system more when its limits are written down.</p>
+  </article>
+  <nav class="cs-pager" aria-label="Case studies"><a class="prev" href="audit-logging.html"><span>← Previous</span>Audit logs that survive outages on air-gapped sites</a><a class="next" href="llm-serving.html"><span>Next →</span>Serving LLMs on a three-GPU node, and growing it into a GPU platform</a></nav>
+</main>
+
+<footer class="wrap">
+  <p>© 2026 Leo Yao · <a href="mailto:leoyao816@gmail.com">leoyao816@gmail.com</a></p>
+  <p class="credit">Details are generalized; no customer or confidential information is included.</p>
+</footer>
+</body>
+</html>

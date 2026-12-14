@@ -416,6 +416,78 @@ GPU_BODY = f"""
     </ul>
 """
 
+SSO_DIAGRAM = figure(
+    "Identity to audit architecture",
+    flow(
+        stage("Directory",
+              node("AD / LDAP", "read-only federation"),
+              node("Customer IdP", "OIDC · SAML"),
+              node("Local accounts", "no directory")),
+        stage("Site IdP",
+              node("Keycloak", "broker · standard OIDC only", key=True),
+              node("Groups", "Admins · Operators · Viewers · Auditors")),
+        stage("Consoles",
+              node("Grafana · Rancher"),
+              node("Vault · MinIO"),
+              node("Kubernetes · Semaphore"),
+              node("DCIM product", "Code + PKCE")),
+        stage("Audit gateway",
+              node("Roster lookup", "account → person", key=True)),
+        stage("Audit search",
+              node("actor.person", "one name across systems")),
+    ),
+    alt("Host logins",
+        stage("", node("OIDC login to Vault")),
+        stage("", node("8-hour SSH certificate", "key ID = account")),
+        stage("", node("sshd log → same roster", key=True))),
+    alt("Login events",
+        stage("", node("Keycloak event API")),
+        stage("", node("Converter", "account name via admin API")),
+        stage("", node("Same gateway", "auth.login · failures"))),
+    caption="Keycloak gives every console the same identity and groups; each system keeps its own permissions. "
+            "The audit gateway maps each system's version of a user to one person, without changing the original record.",
+)
+
+SSO_BODY = f"""
+    <p class="cs-kicker">Identity · Audit</p>
+    <h1 class="cs-title">From shared admin accounts to audit logs that name a person</h1>
+    {facts(("6", "infrastructure consoles plus the product on one sign-in"), ("63", "events from 5 systems traced to one person in a day"), ("8 h", "SSH certificates instead of a shared key"))}
+
+    <h2>The problem</h2>
+    <p>We had built an audit pipeline that could answer "what changed, when" — but not "who". On a customer site, Grafana, Vault, Kubernetes, the automation runner, Rancher, object storage and our own product each kept their own accounts, and in practice people shared admin logins. The audit trail was full of <code>admin</code>, <code>root</code>, hashes and unresolved IDs. Shared accounts make an audit trail almost useless in an incident review, and they are the first thing an auditor asks about.</p>
+    <p>The constraints: sites are often air-gapped; a customer might use Active Directory, plain LDAP, their own identity provider, or no directory at all; and sign-in must not become the thing that locks operators out during an outage.</p>
+
+    {SSO_DIAGRAM}
+
+    <h2>Key decisions</h2>
+    <ol class="cs-steps">
+      <li><strong>One identity provider per site, used as a broker.</strong> I compared Keycloak with authentik, Zitadel, Dex, Ory, building it into our product, and pointing every service at LDAP. Keycloak won on directory federation, offline installs and maintenance record. Its cost is a ~1 GB Java service, so it runs on its own small machine.</li>
+      <li><strong>Products depend on standard OIDC only.</strong> Issuer, signing keys, username and groups — nothing Keycloak-specific. Swapping the identity provider means changing one URL.</li>
+      <li><strong>Authentication is central; authorization stays local.</strong> Keycloak hands out identity and four groups. Each system maps those groups to its own roles — Vault policies, Kubernetes RBAC, the product's role map — so a misconfigured group can't grant more than that system allows.</li>
+      <li><strong>Outside the cluster it protects.</strong> If the identity provider runs inside Kubernetes and Kubernetes trusts the identity provider, one outage takes out both. Every system also keeps a break-glass account that bypasses SSO, rotated once SSO is live.</li>
+      <li><strong>A hardened baseline checked by the installer.</strong> Only OIDC paths are public; self-registration, password reset and password grants are off; brute-force lockout is on; users can't rename themselves; the admin console is internal-only; critical Keycloak CVEs are patched within seven days.</li>
+    </ol>
+
+    <h2>Closing the loop to audit</h2>
+    <p>Single sign-on alone doesn't fix the audit trail, because every system records the same person differently: one as <code>alice</code>, another as <code>oidc:alice</code>, Vault as <code>oidc-alice</code>, object storage as a hash. Three changes closed the gap:</p>
+    <ul class="points">
+      <li><strong>A roster built from groups.</strong> A job exports group members from Keycloak and merges them, add-only, into the audit roster, with every alias a person has in each system. The gateway looks a record up and adds <code>actor.person</code> without touching the original fields. Duplicate aliases across systems are rejected, so one record can't be attributed to two people.</li>
+      <li><strong>Login events as an audit source.</strong> Keycloak's own logs carry only a user ID, and the name typed at login can be anything. A converter reads events from the admin API, resolves the canonical username, and hashes anything typed into the username box that looks like it could be a password.</li>
+      <li><strong>Fixing each source's blind spots.</strong> Vault events always record how a token was issued; object-storage sessions use the token's username instead of an internal hash; actions taken in Kubernetes through Rancher are traced back to the person; machine accounts are labeled as services instead of counting as "unknown person".</li>
+    </ul>
+    <p>Host logins were the last shared key. Rather than join every machine to a domain — impossible when a customer has no AD — engineers sign in to Vault and get an 8-hour SSH certificate whose key ID is their account. The shared key remains for automation and emergencies, and interactive use of it raises a critical alert.</p>
+
+    <h2>Results</h2>
+    <ul class="points">
+      <li>A proof of concept on a development site in four days: AD sign-in to all six consoles and the product, with group-based roles checked both ways — expected access allowed, forged and expired tokens and over-privileged actions refused.</li>
+      <li>On the validation day, 63 audit records from five systems — product, identity provider, Vault, object storage and Kubernetes — all resolved to the same person.</li>
+      <li>Packaged into the on-prem installer over the following week as a series of small pull requests, behind a site switch that is off by default, so sites that don't enable it are unchanged.</li>
+    </ul>
+
+    <h2>What I wrote down instead of hiding</h2>
+    <p>The decision record lists what doesn't work yet: the open-source Grafana edition has no structured audit log; revoking an SSH certificate isn't instant (up to 8 hours, unless a revocation list is pushed); a reused username would be attributed to the previous owner until matching moves to Keycloak's immutable user ID; and a few clients can't use PKCE, so they rely on client secrets. Auditors trust a system more when its limits are written down.</p>
+"""
+
 STUDIES = [
     dict(slug="audit-logging", kicker="Audit & observability · Security",
          title="Audit logs that survive outages on air-gapped sites",
@@ -423,6 +495,12 @@ STUDIES = [
          chain=[("Services", False), ("Audit SDK", True), ("Gateway", True), ("OpenSearch", False), ("Verified backups", False)],
          desc="Designing audit logging that survives outages on air-gapped data-center sites.",
          body=AUDIT_BODY),
+    dict(slug="sso-audit", kicker="Identity · Audit",
+         title="From shared admin accounts to audit logs that name a person",
+         summary="Keycloak as a per-site identity broker for six infrastructure consoles and the product, permissions kept in each system, an audit roster that maps every account back to a person, and short-lived SSH certificates.",
+         chain=[("AD / LDAP", False), ("Keycloak", True), ("Consoles", False), ("Audit roster", True), ("actor.person", False)],
+         desc="Single sign-on with Keycloak across infrastructure consoles, wired into audit logs so every action traces to a person.",
+         body=SSO_BODY),
     dict(slug="llm-serving", kicker="AI infrastructure · GPUs",
          title="Serving LLMs on a three-GPU node, and growing it into a GPU platform",
          summary="vLLM and LiteLLM on three RTX PRO 6000 GPUs: why data parallel, why Recreate rollouts, what broke in the field, and how it shaped a self-service GPU platform.",
@@ -487,6 +565,6 @@ nav = ('    <a href="index.html#experience">Experience</a>\n'
        '    <a href="index.html">Home</a>')
 with open(os.path.join(ROOT, "work.html"), "w") as f:
     f.write(page(path="work.html", title="Case Studies · Leo Yao",
-                 description="Engineering case studies by Leo Yao: audit logging, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.",
+                 description="Engineering case studies by Leo Yao: audit logging, single sign-on, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.",
                  prefix="", nav=nav, body=index_body))
 print("written:", ["work.html"] + [f"work/{s['slug']}.html" for s in STUDIES])
