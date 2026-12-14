@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Case Studies · Leo Yao</title>
-<meta name="description" content="Engineering case studies by Leo Yao: audit logging, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.">
+<meta name="description" content="Engineering case studies by Leo Yao: audit logging, single sign-on, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.">
 <meta name="author" content="Leo Yao">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Case Studies · Leo Yao">
-<meta property="og:description" content="Engineering case studies by Leo Yao: audit logging, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.">
+<meta property="og:description" content="Engineering case studies by Leo Yao: audit logging, single sign-on, LLM serving on GPUs, and software and model supply chains for air-gapped data centers.">
 <meta property="og:url" content="https://ylieo816.github.io/work.html">
 <meta property="og:image" content="https://ylieo816.github.io/assets/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -57,6 +57,12 @@
       <h2><a href="work/audit-logging.html">Audit logs that survive outages on air-gapped sites</a></h2>
       <p>A Python/Go audit SDK, a gateway that trusts nothing by default, failure paths that never drop a record, and the decision not to ship a tamper-evident ledger yet.</p>
       <ul class="chain" aria-label="Architecture at a glance"><li>Services</li><li class="key">Audit SDK</li><li class="key">Gateway</li><li>OpenSearch</li><li>Verified backups</li></ul>
+    </li>
+    <li class="cs-card">
+      <p class="cs-kicker">Identity · Audit</p>
+      <h2><a href="work/sso-audit.html">From shared admin accounts to audit logs that name a person</a></h2>
+      <p>Keycloak as a per-site identity broker for six infrastructure consoles and the product, permissions kept in each system, an audit roster that maps every account back to a person, and short-lived SSH certificates.</p>
+      <ul class="chain" aria-label="Architecture at a glance"><li>AD / LDAP</li><li class="key">Keycloak</li><li>Consoles</li><li class="key">Audit roster</li><li>actor.person</li></ul>
     </li>
     <li class="cs-card">
       <p class="cs-kicker">AI infrastructure · GPUs</p>
